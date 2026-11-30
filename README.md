@@ -1,6 +1,6 @@
 # VibeQuota
 
-A small widget that lives **inside the Windows 11 taskbar** and shows how much of your
+A small widget that lives **inside the Windows 11 taskbar** or **in the macOS menu bar** and shows how much of your
 **Codex** and **Claude Code** subscription limits you have used.
 
 ```
@@ -107,7 +107,23 @@ Switching makes it `auth.json` and saves the previous sign-in next to it (an API
 
 `CODEX_HOME` and `CLAUDE_CONFIG_DIR` are respected when they are set.
 
-## Install
+## macOS
+
+The Mac version (macOS 13+) is the same app in the menu bar: the same two rows, the same details, spending
+limits, limit resets, several Codex accounts, Settings and auto update. It uses the standard macOS look
+(system fonts and colours, light / dark). Differences:
+
+- Download `VibeQuota-mac.zip` from [Releases](https://github.com/hiepkhach1005/VibeQuota/releases), unzip,
+  move `VibeQuota.app` to Applications and open it. It is not notarized: the first time, right-click → **Open**.
+- **Click** the widget: the details open (same layout as the Windows hover, macOS font and glass background);
+  click again or elsewhere to close. A click does not refresh: use Refresh in the right-click menu. Right-click (or Control-click): Refresh, Settings…, Check for Updates, Quit.
+- **No spending limits** on the Mac (no bell, no blocking).
+- No Font / Size settings: the widget and menu use the macOS system fonts. **Start at login** replaces *Start with Windows*.
+- Claude Code's sign-in is read from the Keychain (`Claude Code-credentials`), read-only.
+- Settings and cache live in `~/Library/Application Support/VibeQuota`.
+- Build: `mac/build.sh` (install locally) or `mac/build.sh --release` (→ `mac/build/VibeQuota-mac.zip`).
+
+## Install (Windows)
 
 Download `VibeQuota.exe` from [Releases](https://github.com/hiepkhach1005/VibeQuota/releases)
 and run it. There is nothing to install.
@@ -157,20 +173,25 @@ widget shows the previous numbers (marked *as of …*) until fresh ones arrive.
 Requires Windows 11 and Python 3.11+.
 
 ```powershell
-.\build.ps1   # -> dist\VibeQuota.exe
+.\windows\build.ps1   # -> windows\dist\VibeQuota.exe
 ```
 
-Or run it directly with `pythonw vibequota.py` after `pip install -r requirements.txt`.
+Or run it directly with `pythonw windows\vibequota.py` after `pip install -r requirements.txt`.
 
 ## Releasing a new version
 
-1. Raise `VERSION` in `vibequota.py`, for example to `"1.0.1"`.
-2. Run `.\build.ps1`, then commit and push.
-3. Create a GitHub release with the matching tag (`v1.0.1`) and attach `dist\VibeQuota.exe`.
-   The asset must be named exactly `VibeQuota.exe`.
+1. Raise `VERSION` in both `windows/vibequota.py` and `mac/Sources/vibequota.swift`, for example to `"1.0.11"`.
+2. Run `windows\build.ps1` (Windows) and `mac/build.sh --release` (Mac), then commit and push.
+3. Create a GitHub release with the matching tag (`v1.0.11`) and attach both files, named exactly
+   `VibeQuota.exe` and `VibeQuota-mac.zip`.
 
 Installed copies pick it up within 6 hours, or straight away with **Check for updates**.
 The updater only sees releases of a **public** repository, and it ignores drafts and pre-releases.
+
+## Repository layout
+
+`windows/` (Python) and `mac/` (Swift) are two codebases for one app. Shared behaviour is described in
+[docs/SPEC.md](docs/SPEC.md); a change to it is made on both sides (see [CLAUDE.md](CLAUDE.md)).
 
 ## License
 
