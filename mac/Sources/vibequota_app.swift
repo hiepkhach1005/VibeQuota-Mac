@@ -13,7 +13,6 @@ final class WidgetView: NSView {
     var font = NSFont.systemFont(ofSize: 10)
     var empty: String?
 
-    override var isFlipped: Bool { true }
     weak var app: App?
     // Mac: a click opens the details (Windows: hover shows them); right-click / Control-click: the menu
     override func mouseDown(with event: NSEvent) {
@@ -21,40 +20,76 @@ final class WidgetView: NSView {
     }
     override func rightMouseDown(with event: NSEvent) { app?.popup_menu(self) }
 
-    func w(_ s: String) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
+    // Mac layout in the style of the Stats app: everything on one line, each tool is
+    // [icon] then blocks with a small tag on top ("5H", "W") and the % below.
+    static let tagFont = NSFont.systemFont(ofSize: 7, weight: .light)
+    static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+    static let iconSize: CGFloat = 14
+    static let gap: CGFloat = 5       // between blocks of one tool
+    static let toolGap: CGFloat = 9   // between tools
 
-    /// Column layout: icon | 5H | number (fits "100%") | W | number. Returns the total width.
+    func w(_ s: String, _ f: NSFont) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: f]).width) }
+
+    /// Blocks of one row: (tag, value, colour of value, tag colour). A single row ("API key") is one block without tag.
+    func blocks(_ r: Row) -> [(String, String, NSColor, NSColor)] {
+        if r.single { return [("", r.cells[0].0, r.cells[0].1, r.cells[0].1)] }
+        var out: [(String, String, NSColor, NSColor)] = []
+        var i = 0
+        while i + 1 < r.cells.count {
+            out.append((r.cells[i].0, r.cells[i + 1].0, r.cells[i + 1].1, r.cells[i].1))
+            i += 2
+        }
+        return out
+    }
+
+    func blockWidth(_ tag: String, _ value: String, single: Bool) -> CGFloat {
+        let v = single ? w(value, Self.valueFont) : max(w(value, Self.valueFont), w("100%", Self.valueFont))
+        return max(w(tag, Self.tagFont), v)
+    }
+
+    /// Returns the total width (second value kept for the old call sites).
     func layout() -> (CGFloat, [CGFloat]) {
-        let iconW: CGFloat = rows.count > 1 ? 12 : 16
-        let x1 = 4 + iconW + 4
-        let c1 = rows.filter { !$0.single }.map { w($0.cells[0].0) }.max() ?? w("5H")
-        let x2 = x1 + c1 + 3
-        let x3 = x2 + w("100%") + 5
-        let x4 = x3 + w("W") + 3
-        var total = x4 + w("100%") + 4
-        for r in rows where r.single { total = max(total, x1 + w(r.cells[0].0) + 4) }
-        if let empty { total = w(empty) + 10 }
-        return (total, [x1, x2, x3, x4])
+        if let empty { return (w(empty, font) + 10, []) }
+        var x: CGFloat = 4
+        for (i, r) in rows.enumerated() {
+            if i > 0 { x += Self.toolGap }
+            x += Self.iconSize + Self.gap
+            for (j, b) in blocks(r).enumerated() {
+                if j > 0 { x += Self.gap }
+                x += blockWidth(b.0, b.1, single: r.single)
+            }
+        }
+        return (x + 4, [])
     }
 
     override func draw(_ dirty: NSRect) {
-        let (_, xs) = layout()
         if let empty {
             let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: DIM]
             let h = (empty as NSString).size(withAttributes: a).height
             (empty as NSString).draw(at: NSPoint(x: 5, y: (bounds.height - h) / 2), withAttributes: a)
             return
         }
-        let rowH = bounds.height / CGFloat(max(rows.count, 1))
-        let iconW: CGFloat = rows.count > 1 ? 12 : 16
+        // same vertical metrics as Stats' Mini widget (22 pt box: tag baseline 12, value baseline 1)
+        let base = floor((bounds.height - 22) / 2)
+        var x: CGFloat = 4
         for (i, r) in rows.enumerated() {
-            let y0 = CGFloat(i) * rowH
-            r.icon?.draw(in: NSRect(x: 4, y: y0 + (rowH - iconW) / 2, width: iconW, height: iconW),
-                         from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            for (j, (text, c)) in r.cells.enumerated() {
-                let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: c]
-                let h = (text as NSString).size(withAttributes: a).height
-                (text as NSString).draw(at: NSPoint(x: xs[j], y: y0 + (rowH - h) / 2), withAttributes: a)
+            if i > 0 { x += Self.toolGap }
+            r.icon?.draw(in: NSRect(x: x, y: (bounds.height - Self.iconSize) / 2, width: Self.iconSize, height: Self.iconSize),
+                         from: .zero, operation: .sourceOver, fraction: 1)
+            x += Self.iconSize + Self.gap
+            for (j, b) in blocks(r).enumerated() {
+                if j > 0 { x += Self.gap }
+                let bw = blockWidth(b.0, b.1, single: r.single)
+                if r.single {
+                    let a: [NSAttributedString.Key: Any] = [.font: Self.valueFont, .foregroundColor: b.2]
+                    NSAttributedString(string: b.1, attributes: a).draw(with: NSRect(x: x, y: base + 7, width: bw, height: 13))
+                } else {
+                    NSAttributedString(string: b.0, attributes: [.font: Self.tagFont, .foregroundColor: b.3])
+                        .draw(with: NSRect(x: x, y: base + 13, width: bw, height: 7))
+                    NSAttributedString(string: b.1, attributes: [.font: Self.valueFont, .foregroundColor: b.2])
+                        .draw(with: NSRect(x: x, y: base + 2, width: bw, height: 13))
+                }
+                x += bw
             }
         }
     }
@@ -207,6 +242,9 @@ final class DetailsColumn: NSView {
 
 // MARK: - App
 
+/// Mac: Claude first, then Codex, in the widget and the details (Windows keeps SOURCE_KEYS order).
+let MAC_ORDER = ["claude", "codex"]
+
 final class App: NSObject {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let view = WidgetView()
@@ -225,7 +263,7 @@ final class App: NSObject {
     override init() {
         super.init()
         // only show tools that are used on this machine (signed in, or API key)
-        sources = SOURCE_KEYS.filter { auth_kind($0) != nil }
+        sources = MAC_ORDER.filter { auth_kind($0) != nil }
         let cached = readJSON(CACHE) ?? [:]
         for k in sources {
             guard var c = cached[k] as? J else { continue }
@@ -284,7 +322,7 @@ final class App: NSObject {
     /// Re-check which tools are signed in / have a key (cheap file reads). Changed: rebuild the rows.
     @discardableResult
     func sync_sources() -> Bool {
-        let now = SOURCE_KEYS.filter { auth_kind($0) != nil }
+        let now = MAC_ORDER.filter { auth_kind($0) != nil }
         if now == sources { return false }
         for k in Set(sources).subtracting(now) { data[k] = nil }
         sources = now
@@ -302,6 +340,10 @@ final class App: NSObject {
 
     /// Look for a newer release; install it when auto update is on (or the user asked).
     func check_update(manual: Bool) {
+        if EMBEDDED_IN_STATS {  // the Stats-based app is built from source; it must not swap itself for VibeQuota-mac.zip
+            if manual { notify("Updates for this build come from the VibeQuota repo (mac-stats).") }
+            return
+        }
         if !manual {
             schedule_update_check(UPDATE_EVERY_MS)
             if cfg.b("autoupdate") == false { return }
@@ -412,7 +454,7 @@ final class App: NSObject {
                 func txt(_ v: Double?) -> String { v == nil ? "--%" : f0(remaining ? 100 - v! : v!) + "%" }
                 let h5 = d.n("h5"), wk = d.n("week")
                 // Mac: tags in white, each % coloured by what is left
-                r.cells = [("5H", .white), (txt(h5), rem_color(h5.map { 100 - $0 })), ("W", .white), (txt(wk), rem_color(wk.map { 100 - $0 }))]
+                r.cells = [("5H", FG), (txt(h5), rem_color(h5.map { 100 - $0 })), ("W", FG), (txt(wk), rem_color(wk.map { 100 - $0 }))]
             }
             if dimmed { r.cells = r.cells.map { ($0.0, DIM) } }
             view.rows[i] = r

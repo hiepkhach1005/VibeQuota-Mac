@@ -51,6 +51,8 @@ change to `fetch_claude` in Python means a change to `fetch_claude` in Swift.
 | | Windows | macOS |
 |---|---|---|
 | Where the widget lives | child window inside the taskbar + tray icon | `NSStatusItem` in the menu bar |
+| Widget layout | two rows `[icon] 5H nn% W nn%`, tool order `SOURCE_KEYS` (Codex, Claude) | one line in the style of the Stats app: `[icon]` then blocks with a small `5H` / `W` tag above the % (`WidgetView`); order `MAC_ORDER` (Claude, Codex) |
+| Stats-based build | — | `mac-stats/` compiles `mac/Sources` into a fork of Stats; `EMBEDDED_IN_STATS = true` turns off VibeQuota's start-at-login and self-update there |
 | Data folder | `%APPDATA%\VibeQuota` | `~/Library/Application Support/VibeQuota` |
 | Start with system | HKCU `Run` key ("Start with Windows") | `SMAppService` ("Start at login") |
 | Self-update | rename running exe, swap in new exe | unzip `VibeQuota-mac.zip`, swap the `.app` bundle |

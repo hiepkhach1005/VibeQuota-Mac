@@ -155,6 +155,10 @@ func hex(_ s: String) -> NSColor {
 }
 
 /// Windows: light_theme() reads the registry. Mac: the menu bar's appearance.
+/// True when these sources are compiled into the Stats-based app (mac-stats/): that app owns
+/// login start-up and updates, so VibeQuota's own SMAppService and self-update stay off.
+var EMBEDDED_IN_STATS = false
+
 func light_theme() -> Bool {
     NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
 }

@@ -128,7 +128,8 @@ let TOOL_NAME = ["codex": "Codex", "claude": "Claude Code"]
 
 /// Start at login (Windows: the HKCU Run key). Only the built app; `swift run`-style dev builds are skipped.
 func set_autostart(_ on: Bool) {
-    guard Bundle.main.bundlePath.hasSuffix(".app") else { return }
+    guard Bundle.main.bundlePath.hasSuffix(".app"), !EMBEDDED_IN_STATS else { return }
+    guard #available(macOS 13.0, *) else { return }  // mac-stats builds for older macOS too
     let s = SMAppService.mainApp
     if on && s.status != .enabled { try? s.register() }
     if !on && s.status == .enabled { try? s.unregister() }

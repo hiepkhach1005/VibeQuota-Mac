@@ -18,6 +18,12 @@ One app, two codebases: `windows/` (Python) and `mac/` (Swift). Read `docs/SPEC.
   differences in the "differs on purpose" table of `docs/SPEC.md`.
 - If you change shared behaviour, update `docs/SPEC.md` and `README.md` too.
 
+## mac-stats
+
+`mac-stats/` is a fork of Stats (MIT) that compiles `mac/Sources/*.swift` (all but `main.swift`) and
+`mac/Resources/*.png` by reference from `Stats.xcodeproj`. Do not copy those files into it. A new Swift file in
+`mac/Sources` must also be added to the Stats target there. Build: `xcodebuild -project mac-stats/Stats.xcodeproj -scheme Stats`.
+
 ## Build / check
 
 - Mac: `mac/build.sh` (builds, installs to ~/Applications, opens). Release: `mac/build.sh --release`.

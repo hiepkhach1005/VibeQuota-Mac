@@ -122,6 +122,17 @@ limits, limit resets, several Codex accounts, Settings and auto update. It uses 
 - Claude Code's sign-in is read from the Keychain (`Claude Code-credentials`), read-only.
 - Settings and cache live in `~/Library/Application Support/VibeQuota`.
 - Build: `mac/build.sh` (install locally) or `mac/build.sh --release` (→ `mac/build/VibeQuota-mac.zip`).
+- Widget in the style of the Stats app, on one line: Claude first, then Codex; each with a small `5H` / `W` tag
+  above its percentage.
+
+### VibeQuota with system stats (`mac-stats/`)
+
+`mac-stats/` is a copy of [Stats](https://github.com/exelban/stats) (MIT) built as **VibeQuota.app**: CPU, RAM, disk,
+sensors, network… plus the VibeQuota widget in one app. It compiles the same `mac/Sources` files (not a copy), so the
+quota logic stays in one place. Extra: the Disk module can show the temperature of external HDDs / SSDs
+(Text widget value `$temperature.drives`, one `12TB / 40°C` block per drive; turn on *Show removable disks* and
+*ATA SMART*). Build: open `mac-stats/Stats.xcodeproj`, scheme **Stats**. This build has no self-update (neither
+VibeQuota's nor Stats'); quit the standalone VibeQuota while it runs.
 
 ## Install (Windows)
 
@@ -190,7 +201,7 @@ The updater only sees releases of a **public** repository, and it ignores drafts
 
 ## Repository layout
 
-`windows/` (Python) and `mac/` (Swift) are two codebases for one app. Shared behaviour is described in
+`windows/` (Python) and `mac/` (Swift) are two codebases for one app; `mac-stats/` is the Stats-based Mac build that includes `mac/Sources`. Shared behaviour is described in
 [docs/SPEC.md](docs/SPEC.md); a change to it is made on both sides (see [CLAUDE.md](CLAUDE.md)).
 
 ## License
