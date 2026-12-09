@@ -19,13 +19,32 @@ enum usage_stats {
     // Long-context tier: only a request whose prompt exceeds the model's threshold is billed at it.
     static let LONG_CONTEXT_TOKENS = 272_000
 
+    // Mac: lookups memoised per model name (the tables are fixed): same answers, no sorting per request.
+    nonisolated(unsafe) static var _threshold_memo: [String: Int] = [:]
+    nonisolated(unsafe) static var _price_memo: [String: (Double, Double, Double, Double)?] = [:]
+
     static func _long_threshold(_ model: String) -> Int {
+        if let v = _threshold_memo[model] { return v }
+        let v = _long_threshold_uncached(model)
+        _threshold_memo[model] = v
+        return v
+    }
+
+    static func _long_threshold_uncached(_ model: String) -> Int {
         let m = model.lowercased()
         let k = LONG_CONTEXT_THRESHOLDS.keys.sorted { $0.count > $1.count }.first { m.hasPrefix($0) }
         return k.map { LONG_CONTEXT_THRESHOLDS[$0]! } ?? LONG_CONTEXT_TOKENS
     }
 
     static func _price(_ model: String, _ long_context: Bool = false) -> (Double, Double, Double, Double)? {
+        let key = (long_context ? "L|" : "S|") + model
+        if let v = _price_memo[key] { return v }
+        let v = _price_uncached(model, long_context)
+        _price_memo[key] = v
+        return v
+    }
+
+    static func _price_uncached(_ model: String, _ long_context: Bool) -> (Double, Double, Double, Double)? {
         let m = model.lowercased()
         if long_context, let base = LONG_PRICES.keys.sorted(by: { $0.count > $1.count })
             .first(where: { m == $0 || m.hasPrefix($0 + "-") }) {
@@ -342,9 +361,19 @@ enum usage_stats {
                                            ("year", year.timeIntervalSince1970), ("all", 0)]
         let cutoff = 0.0  // all time: parsed files are cached by (mtime, size), so only changed files are re-read
         let make: (String) -> Parser = source == "claude" ? { _ClaudeParser($0) } : { _CodexParser($0) }
+        let files = _files(source, cutoff)
+        // Mac: nothing appended to any log and the last result is recent and from today: reuse it. Saves sorting
+        // and summing every request again each minute (the rolling 7d / 30d edges move by at most _REUSE_FOR).
+        var sig = Hasher()
+        for (p, mt, sz) in files { sig.combine(p); sig.combine(mt); sig.combine(sz) }
+        let signature = sig.finalize()
+        if let last = _LAST[source], last.sig == signature, now - last.at < _REUSE_FOR,
+           last.midnight == midnight.timeIntervalSince1970 {
+            return last.result
+        }
         var seen_files = Set<String>()
         var allrecs: [Rec] = []
-        for (p, mt, sz) in _files(source, cutoff) {
+        for (p, mt, sz) in files {
             let k = source + "|" + p
             seen_files.insert(k)
             var e = _CACHE[k]
@@ -407,6 +436,10 @@ enum usage_stats {
             r["top_tools"] = tools.sorted { $0.value > $1.value }.prefix(5).map { [$0.key, $0.value] as [Any] }
             out[name] = r
         }
+        _LAST[source] = (signature, now, midnight.timeIntervalSince1970, out)
         return out
     }
+
+    static let _REUSE_FOR: Double = 300  // seconds
+    nonisolated(unsafe) static var _LAST: [String: (sig: Int, at: Double, midnight: Double, result: J)] = [:]
 }

@@ -13,6 +13,7 @@ final class WidgetView: NSView {
     var font = NSFont.systemFont(ofSize: 10)
     var empty: String?
 
+    override var isFlipped: Bool { true }
     weak var app: App?
     // Mac: a click opens the details (Windows: hover shows them); right-click / Control-click: the menu
     override func mouseDown(with event: NSEvent) {
@@ -20,76 +21,40 @@ final class WidgetView: NSView {
     }
     override func rightMouseDown(with event: NSEvent) { app?.popup_menu(self) }
 
-    // Mac layout in the style of the Stats app: everything on one line, each tool is
-    // [icon] then blocks with a small tag on top ("5H", "W") and the % below.
-    static let tagFont = NSFont.systemFont(ofSize: 7, weight: .light)
-    static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-    static let iconSize: CGFloat = 14
-    static let gap: CGFloat = 5       // between blocks of one tool
-    static let toolGap: CGFloat = 9   // between tools
+    func w(_ s: String) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
 
-    func w(_ s: String, _ f: NSFont) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: f]).width) }
-
-    /// Blocks of one row: (tag, value, colour of value, tag colour). A single row ("API key") is one block without tag.
-    func blocks(_ r: Row) -> [(String, String, NSColor, NSColor)] {
-        if r.single { return [("", r.cells[0].0, r.cells[0].1, r.cells[0].1)] }
-        var out: [(String, String, NSColor, NSColor)] = []
-        var i = 0
-        while i + 1 < r.cells.count {
-            out.append((r.cells[i].0, r.cells[i + 1].0, r.cells[i + 1].1, r.cells[i].1))
-            i += 2
-        }
-        return out
-    }
-
-    func blockWidth(_ tag: String, _ value: String, single: Bool) -> CGFloat {
-        let v = single ? w(value, Self.valueFont) : max(w(value, Self.valueFont), w("100%", Self.valueFont))
-        return max(w(tag, Self.tagFont), v)
-    }
-
-    /// Returns the total width (second value kept for the old call sites).
+    /// Column layout: icon | 5H | number (fits "100%") | W | number. Returns the total width.
     func layout() -> (CGFloat, [CGFloat]) {
-        if let empty { return (w(empty, font) + 10, []) }
-        var x: CGFloat = 4
-        for (i, r) in rows.enumerated() {
-            if i > 0 { x += Self.toolGap }
-            x += Self.iconSize + Self.gap
-            for (j, b) in blocks(r).enumerated() {
-                if j > 0 { x += Self.gap }
-                x += blockWidth(b.0, b.1, single: r.single)
-            }
-        }
-        return (x + 4, [])
+        let iconW: CGFloat = rows.count > 1 ? 12 : 16
+        let x1 = 4 + iconW + 4
+        let c1 = rows.filter { !$0.single }.map { w($0.cells[0].0) }.max() ?? w("5H")
+        let x2 = x1 + c1 + 3
+        let x3 = x2 + w("100%") + 5
+        let x4 = x3 + w("W") + 3
+        var total = x4 + w("100%") + 4
+        for r in rows where r.single { total = max(total, x1 + w(r.cells[0].0) + 4) }
+        if let empty { total = w(empty) + 10 }
+        return (total, [x1, x2, x3, x4])
     }
 
     override func draw(_ dirty: NSRect) {
+        let (_, xs) = layout()
         if let empty {
             let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: DIM]
             let h = (empty as NSString).size(withAttributes: a).height
             (empty as NSString).draw(at: NSPoint(x: 5, y: (bounds.height - h) / 2), withAttributes: a)
             return
         }
-        // same vertical metrics as Stats' Mini widget (22 pt box: tag baseline 12, value baseline 1)
-        let base = floor((bounds.height - 22) / 2)
-        var x: CGFloat = 4
+        let rowH = bounds.height / CGFloat(max(rows.count, 1))
+        let iconW: CGFloat = rows.count > 1 ? 12 : 16
         for (i, r) in rows.enumerated() {
-            if i > 0 { x += Self.toolGap }
-            r.icon?.draw(in: NSRect(x: x, y: (bounds.height - Self.iconSize) / 2, width: Self.iconSize, height: Self.iconSize),
-                         from: .zero, operation: .sourceOver, fraction: 1)
-            x += Self.iconSize + Self.gap
-            for (j, b) in blocks(r).enumerated() {
-                if j > 0 { x += Self.gap }
-                let bw = blockWidth(b.0, b.1, single: r.single)
-                if r.single {
-                    let a: [NSAttributedString.Key: Any] = [.font: Self.valueFont, .foregroundColor: b.2]
-                    NSAttributedString(string: b.1, attributes: a).draw(with: NSRect(x: x, y: base + 7, width: bw, height: 13))
-                } else {
-                    NSAttributedString(string: b.0, attributes: [.font: Self.tagFont, .foregroundColor: b.3])
-                        .draw(with: NSRect(x: x, y: base + 13, width: bw, height: 7))
-                    NSAttributedString(string: b.1, attributes: [.font: Self.valueFont, .foregroundColor: b.2])
-                        .draw(with: NSRect(x: x, y: base + 2, width: bw, height: 13))
-                }
-                x += bw
+            let y0 = CGFloat(i) * rowH
+            r.icon?.draw(in: NSRect(x: 4, y: y0 + (rowH - iconW) / 2, width: iconW, height: iconW),
+                         from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            for (j, (text, c)) in r.cells.enumerated() {
+                let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: c]
+                let h = (text as NSString).size(withAttributes: a).height
+                (text as NSString).draw(at: NSPoint(x: xs[j], y: y0 + (rowH - h) / 2), withAttributes: a)
             }
         }
     }
@@ -97,10 +62,11 @@ final class WidgetView: NSView {
 
 // MARK: - the details (Windows: the hover, one tk.Text per column)
 
-/// Mac colour for a percentage, by what is LEFT: ≥50 green, 30–50 yellow, 10–30 orange, <10 red.
+/// Mac colour for a percentage, by what is LEFT: ≥30 label colour, 10–30 orange, <10 red.
 func rem_color(_ remaining: Double?) -> NSColor {
     guard let r = remaining else { return .secondaryLabelColor }
-    return r >= 50 ? .systemGreen : r >= 30 ? .systemYellow : r >= 10 ? .systemOrange : .systemRed
+    // macOS style (like the battery): plain text while there is room, orange when low, red when nearly out
+    return r >= 30 ? .labelColor : r >= 10 ? .systemOrange : .systemRed
 }
 
 /// Draws one details column from popup_segments in the macOS system font (SF Pro). The Windows layout is a grid of
@@ -118,7 +84,10 @@ final class DetailsColumn: NSView {
         s == "–" || s == "-" || s.range(of: #"^[\$+−-]?[0-9][0-9,.]*[%KMB]?$"#, options: .regularExpression) != nil
     }
 
-    init(_ segs: [Seg], attrs: (String) -> [NSAttributedString.Key: Any]) {
+    /// lineHeight / titleHeight / pad: the standalone popover keeps 18 / 24 / PAD; the Stats popup passes
+    /// a compact grid (about 1.25 × the font size per line, as AppKit lays out SF Pro).
+    init(_ segs: [Seg], attrs: (String) -> [NSAttributedString.Key: Any],
+         lineHeight: CGFloat = 18, titleHeight: CGFloat = 24, pad: NSSize = DetailsColumn.PAD, blankHeight: CGFloat? = nil) {
         super.init(frame: .zero)
         // split into lines
         var lines: [[Seg]] = [[]]
@@ -131,7 +100,7 @@ final class DetailsColumn: NSView {
         }
         if lines.last?.isEmpty == true { lines.removeLast() }
         let cw = ("0" as NSString).size(withAttributes: attrs("")).width  // one character column
-        let lh: CGFloat = 18
+        let lh: CGFloat = lineHeight
         func width(_ t: String, _ a: [NSAttributedString.Key: Any]) -> CGFloat { (t as NSString).size(withAttributes: a).width }
 
         // pass 1: place every line on the grid; remember plain text lines that may need wrapping
@@ -139,13 +108,14 @@ final class DetailsColumn: NSView {
         var placed: [Placed] = []
         for line in lines {
             var out: [Item] = []
+            if line.isEmpty { placed.append((out, false, blankHeight ?? lh)); continue }  // spacer between blocks
             if line.contains(where: { $0.1 == "title" }) {  // title line: flows (bigger font)
                 var x: CGFloat = 0
                 for (t, tag) in line {
                     let a = attrs(tag); let w = width(t, a)
                     out.append(Item(rect: NSRect(x: x, y: 0, width: w, height: lh), text: t, attrs: a, tag: tag)); x += w
                 }
-                placed.append((out, false, 24)); continue
+                placed.append((out, false, titleHeight)); continue
             }
             if line.count == 1 && line[0].1 != "head" && line[0].1 != "" || (line.count == 1 && line[0].0.hasPrefix("Cost leaves")) {
                 // a text line (notes, errors, Top tools): flows and wraps, it is not part of a table
@@ -202,7 +172,7 @@ final class DetailsColumn: NSView {
         var maxW: CGFloat = 300
         for p in placed where !p.wrap { maxW = max(maxW, p.items.map { $0.rect.maxX }.max() ?? 0) }
         // pass 2: wrap long single-text lines (Top tools, errors) to that width; stack lines
-        var y = DetailsColumn.PAD.height
+        var y = pad.height
         for p in placed {
             if p.wrap, let it = p.items.first, it.rect.maxX > maxW {
                 let sep = it.text.contains("    ") ? "    " : " "
@@ -215,15 +185,15 @@ final class DetailsColumn: NSView {
                 if !cur.isEmpty { rows.append(cur) }
                 for r in rows {
                     var n = it; n.text = r
-                    n.rect = NSRect(x: it.rect.minX + DetailsColumn.PAD.width, y: y, width: width(r, it.attrs), height: lh)
+                    n.rect = NSRect(x: it.rect.minX + pad.width, y: y, width: width(r, it.attrs), height: lh)
                     items.append(n); y += lh
                 }
                 continue
             }
-            for var it in p.items { it.rect.origin.x += DetailsColumn.PAD.width; it.rect.origin.y = y + (p.h - lh); items.append(it) }
+            for var it in p.items { it.rect.origin.x += pad.width; it.rect.origin.y = y + (p.h - lh); items.append(it) }
             y += p.h
         }
-        frame = NSRect(x: 0, y: 0, width: ceil(maxW + DetailsColumn.PAD.width * 2), height: ceil(y + DetailsColumn.PAD.height))
+        frame = NSRect(x: 0, y: 0, width: ceil(maxW + pad.width * 2), height: ceil(y + pad.height))
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -242,49 +212,29 @@ final class DetailsColumn: NSView {
 
 // MARK: - App
 
-/// Mac: Claude first, then Codex, in the widget and the details (Windows keeps SOURCE_KEYS order).
-let MAC_ORDER = ["claude", "codex"]
-
+/// The standalone menu-bar app: a status item with the two-row widget, a popover for the details,
+/// the right-click menu and the Settings window. Data and actions live in QuotaCore.
 final class App: NSObject {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let view = WidgetView()
-    var sources: [String] = []
-    var data: [String: J] = [:]
-    var cfg: J = DEFAULT_FONT
-    var hidden: [String] = []
-    var _busy = false
+    let core = QuotaCore()
     var _timer: Timer?
-    var dimmed = false
     let menu = NSMenu()
-    var reset_ui = HoverUI()
     var tip: NSPopover?
     var settings_dlg: NSWindow?
 
     override init() {
         super.init()
-        // only show tools that are used on this machine (signed in, or API key)
-        sources = MAC_ORDER.filter { auth_kind($0) != nil }
-        let cached = readJSON(CACHE) ?? [:]
-        for k in sources {
-            guard var c = cached[k] as? J else { continue }
-            c["error"] = "cached from \(c.s("updated") ?? "?")"
-            c["apikey"] = auth_kind(k) == "apikey"  // the sign-in may have changed since the cache was written
-            if c["stats"] != nil { c["stats_note"] = "as of \(c.s("stats_at") ?? "?") · updating…" }
-            data[k] = c
-        }
-        if !extra_codex_files().isEmpty, let ce = cached["codex_extra"] as? J { data["codex_extra"] = ce }
-        var c = DEFAULT_FONT
-        for (k, v) in readJSON(SETTINGS) ?? [:] { c[k] = v }
-        cfg = c
-        set_autostart(cfg.b("autostart") ?? true)
-        hidden = (cfg["hover_hidden"] as? [Any] ?? []).compactMap { $0 as? String }
+        set_autostart(core.cfg.b("autostart") ?? true)
         view.app = self
         item.button?.addSubview(view)
+        core.onChange = { [weak self] in self?.changed() }
+        core.onHideDetails = { [weak self] in self?.hide_tip() }
         build_menu()
         build_rows()
-        if sources.isEmpty {
+        if core.sources.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                self?.notify("No Codex or Claude Code sign-in (or API key) found. Sign in, then open VibeQuota to refresh.")
+                self?.core.notify("No Codex or Claude Code sign-in (or API key) found. Sign in, then open VibeQuota to refresh.")
             }
         }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
@@ -297,18 +247,14 @@ final class App: NSObject {
 
     @objc func themeChanged() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.show_numbers() } }
 
-    func icon(_ key: String) -> NSImage? {
-        asset(key == "codex" ? "icon_codex_\(LIGHT ? "light" : "dark").png" : "icon_claude.png")
-    }
+    /// Same font as the two-row widgets of the Stats app.
+    func widget_font() -> NSFont { NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular) }
 
-    /// Mac: the system font at a size that fits two rows in the menu bar; not configurable.
-    func widget_font() -> NSFont { NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold) }
-
-    /// One row (icon, 5H, W) per tool in self.sources; rebuilt when a sign-in / API key appears or goes.
+    /// One row (icon, 5H, W) per tool; rebuilt when a sign-in / API key appears or goes.
     func build_rows() {
         view.font = widget_font()
-        view.empty = sources.isEmpty ? "No Codex / Claude sign-in" : nil
-        view.rows = sources.map { WidgetView.Row(icon: icon($0), cells: [("5H", DIM), ("--%", DIM), ("W", DIM), ("--%", DIM)], single: false) }
+        view.empty = core.sources.isEmpty ? "No Codex / Claude sign-in" : nil
+        view.rows = core.sources.map { WidgetView.Row(icon: core.icon($0), cells: [("5H", DIM), ("--%", DIM), ("W", DIM), ("--%", DIM)], single: false) }
         fit()
     }
 
@@ -319,16 +265,28 @@ final class App: NSObject {
         view.needsDisplay = true
     }
 
-    /// Re-check which tools are signed in / have a key (cheap file reads). Changed: rebuild the rows.
-    @discardableResult
-    func sync_sources() -> Bool {
-        let now = MAC_ORDER.filter { auth_kind($0) != nil }
-        if now == sources { return false }
-        for k in Set(sources).subtracting(now) { data[k] = nil }
-        sources = now
-        build_rows()
+    func changed() {
+        if view.rows.count != core.sources.count { build_rows() }
         show_numbers()
-        return true
+        rerender_tip()  // new numbers while the details are open
+    }
+
+    func show_numbers() {
+        view.font = widget_font()
+        view.rows = core.rows().map { r in
+            var cells: [(String, NSColor)] = r.single.map { [($0, DIM)] } ?? r.cells
+            if r.dimmed { cells = cells.map { ($0.0, DIM) } }
+            return WidgetView.Row(icon: r.icon, cells: cells, single: r.single != nil)
+        }
+        fit()
+    }
+
+    func refresh(force: Bool = false) {
+        core.refresh(force: force) { [weak self] in
+            guard let self else { return }
+            self._timer?.invalidate()
+            self._timer = Timer.scheduledTimer(withTimeInterval: self.core.next_delay() + 0.05, repeats: false) { [weak self] _ in self?.refresh() }
+        }
     }
 
     // ---- self-update from GitHub releases -------------------------------------------------------
@@ -340,31 +298,28 @@ final class App: NSObject {
 
     /// Look for a newer release; install it when auto update is on (or the user asked).
     func check_update(manual: Bool) {
-        if EMBEDDED_IN_STATS {  // the Stats-based app is built from source; it must not swap itself for VibeQuota-mac.zip
-            if manual { notify("Updates for this build come from the VibeQuota repo (mac-stats).") }
-            return
-        }
+        if EMBEDDED_IN_STATS { return }  // the Stats-based app is built from source; it never swaps itself
         if !manual {
             schedule_update_check(UPDATE_EVERY_MS)
-            if cfg.b("autoupdate") == false { return }
+            if core.cfg.b("autoupdate") == false { return }
         }
         DispatchQueue.global().async {
             let tag: String, url: String?
             do { (tag, url) = try latest_release() } catch {  // offline, rate limited, no release yet
-                if manual { self.notify("Could not check for updates: \(type(of: error))") }
+                if manual { self.core.notify("Could not check for updates: \(type(of: error))") }
                 return
             }
             if !is_newer(tag, VERSION) {
-                if manual { self.notify("VibeQuota v\(VERSION) is the latest version.") }
+                if manual { self.core.notify("VibeQuota v\(VERSION) is the latest version.") }
                 return
             }
             guard Bundle.main.bundlePath.hasSuffix(".app"), let url else {
-                self.notify("VibeQuota \(tag) is available on GitHub.")
+                self.core.notify("VibeQuota \(tag) is available on GitHub.")
                 return
             }
-            self.notify("Updating to VibeQuota \(tag)…")
+            self.core.notify("Updating to VibeQuota \(tag)…")
             do { try install_update(url) } catch {
-                self.notify("Update to \(tag) failed: \(errname(error))")
+                self.core.notify("Update to \(tag) failed: \(errname(error))")
                 return
             }
             on_main { self.restart_after_update() }
@@ -379,117 +334,9 @@ final class App: NSObject {
         quit()
     }
 
-    func notify(_ text: String) {
-        let c = UNMutableNotificationContent()
-        c.title = APP; c.body = text
-        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
-    }
-
-    @discardableResult
-    func save_settings() -> J {
-        cfg["hover_hidden"] = hidden
-        try? writeJSON(cfg, SETTINGS)
-        return cfg
-    }
-
     @objc func quit() { exit(0) }
 
-    @objc func menu_refresh() { click_refresh() }
-
-    /// force (user asked): also fetch what is not due yet; a 429 cool-down still applies.
-    func refresh(force: Bool = false) {
-        if _busy { return }  // a refresh is running: let that one finish
-        _busy = true
-        sync_sources()  // signed in / out, or a key added, since the last refresh: show or hide that row
-        let srcs = sources, prevs = data
-        DispatchQueue.global(qos: .utility).async {
-            var new: [String: J] = [:]
-            var extra: J? = nil
-            for k in srcs {
-                let prev = prevs[k]
-                // local tokens / tools / cost from session logs
-                let local: J = ["stats": usage_stats.stats(k), "stats_at": F_DM_HM.string(from: Date()), "stats_note": NSNull()]
-                var d: J
-                if auth_kind(k) == "apikey" {  // no subscription limits to fetch: local stats only
-                    d = ["apikey": true, "h5": NSNull(), "week": NSNull(), "plan": NSNull(), "limits": [Any](), "notes": [Any](),
-                         "resets": [Any](), "analytics": NSNull(), "error": NSNull(), "updated": now_dmhms()]
-                } else {
-                    d = safe(k, prev, force)
-                    d["apikey"] = false  // signed in: clear a flag left from an API-key setup
-                }
-                for (f, v) in local { d[f] = v }
-                if k == "codex" {
-                    let err = d.s("error") ?? ""
-                    if !d.truthy("apikey") && !err.isEmpty && !err.hasPrefix("cached from") {
-                        codex_limits_from_log(&d, err)  // API failed: 5H / Week from the last local request
-                    }
-                }
-                new[k] = d
-            }
-            if !extra_codex_files().isEmpty {  // extra Codex sign-ins: own section, only when such files exist
-                extra = ["accounts": fetch_codex_extra(), "updated": now_dmhms()]
-            }
-            on_main { self.update_ui(new, extra) }
-        }
-    }
-
-    func click_refresh() {
-        dimmed = true  // dim the numbers until the new ones arrive, so the refresh is visible
-        show_numbers()
-        refresh(force: true)
-    }
-
-    func show_numbers() {
-        view.font = widget_font()
-        for (i, key) in sources.enumerated() where i < view.rows.count {
-            let d = data[key] ?? [:]
-            var r = view.rows[i]
-            r.icon = icon(key)
-            if d.truthy("apikey") {  // one label across the row instead of 5H / W
-                r.single = true
-                r.cells = [("API key", DIM)]
-            } else {
-                r.single = false
-                let remaining = cfg.b("remaining") ?? false
-                func txt(_ v: Double?) -> String { v == nil ? "--%" : f0(remaining ? 100 - v! : v!) + "%" }
-                let h5 = d.n("h5"), wk = d.n("week")
-                // Mac: tags in white, each % coloured by what is left
-                r.cells = [("5H", FG), (txt(h5), rem_color(h5.map { 100 - $0 })), ("W", FG), (txt(wk), rem_color(wk.map { 100 - $0 }))]
-            }
-            if dimmed { r.cells = r.cells.map { ($0.0, DIM) } }
-            view.rows[i] = r
-        }
-        fit()
-    }
-
-    func update_ui(_ new: [String: J], _ extra: J?) {
-        _busy = false
-        dimmed = false
-        for (k, v) in new where sources.contains(k) { data[k] = v }
-        data["codex_extra"] = extra
-        show_numbers()
-        var cache = readJSON(CACHE) ?? [:]
-        // everything shown in the details, so a restart can show it at once
-        cache["codex_extra"] = extra ?? NSNull()
-        for (k, d) in new {
-            var entry = (cache[k] as? J) ?? [:]
-            entry["apikey"] = d.truthy("apikey")  // always the current kind, even when this fetch failed
-            if !d.truthy("error") {  // quota part only when this fetch worked: replaced, not merged with old fields
-                entry = entry.filter { ["stats", "stats_at"].contains($0.key) }
-                for (f, v) in d where !["stats", "stats_at", "stats_note", "error"].contains(f) { entry[f] = v }
-            }
-            if d.truthy("stats") && !d.truthy("stats_note") { entry["stats"] = d["stats"]; entry["stats_at"] = d["stats_at"] }
-            cache[k] = entry
-        }
-        try? writeJSON(cache, CACHE)
-        _timer?.invalidate()
-        let every = Double((cfg["refresh"] as? NSNumber)?.intValue ?? 60)
-        var delay = every
-        throttle.lock.lock(); let left = (throttle.NEXT_FETCH["claude"] ?? 0) - Date().timeIntervalSince1970; throttle.lock.unlock()
-        if every < CLAUDE_EVERY.0 && 0 < left && left < every { delay = left }  // Claude falls due before the next tick
-        _timer = Timer.scheduledTimer(withTimeInterval: delay + 0.05, repeats: false) { [weak self] _ in self?.refresh() }
-        rerender_tip()  // new numbers while the details are open
-    }
+    @objc func menu_refresh() { core.click_refresh() }
 
     // MARK: - right-click menu (Windows: the widget / tray menu, without the spending limits)
 
@@ -519,74 +366,9 @@ final class App: NSObject {
         show_tip()  // Mac: a click only opens the details (no refresh; use the menu or wait for the timer)
     }
 
-    /// Text styles for the segment tags (Windows: tag_configure in show_tip), in macOS fonts and system colours.
-    func tag_attrs(_ tag: String) -> [NSAttributedString.Key: Any] {
-        let body = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)  // SF Pro (digits line up)
-        let bold = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        var a: [NSAttributedString.Key: Any] = [.font: body, .foregroundColor: NSColor.labelColor]
-        let kind = tag.split(separator: ":").first.map(String.init) ?? ""
-        switch kind {
-        case "title": a[.font] = NSFont.systemFont(ofSize: 15, weight: .semibold)
-        case "head": a[.font] = bold; a[.foregroundColor] = NSColor.secondaryLabelColor
-        case "dim": a[.foregroundColor] = NSColor.secondaryLabelColor
-        case "err": a[.foregroundColor] = NSColor.systemRed
-        case "cost": a[.font] = bold; a[.foregroundColor] = NSColor.systemGreen
-        case "warn": a[.foregroundColor] = NSColor.systemOrange
-        case "pct_ok", "pct_mid", "pct_hi": a[.font] = bold  // colour set by DetailsColumn from what is left
-        case "switch", "use": a[.font] = bold; a[.foregroundColor] = NSColor.linkColor; a[.init("vqtag")] = tag
-        case "yes": a[.font] = bold; a[.foregroundColor] = NSColor.systemGreen; a[.init("vqtag")] = tag
-        case "no": a[.font] = bold; a[.foregroundColor] = NSColor.systemRed; a[.init("vqtag")] = tag
-        default: break
-        }
-        return a
-    }
-
-    func tip_view() -> NSView {
-        var columns: [[Seg]] = []
-        for k in sources {  // all tools side by side in one popup
-            let d = data[k]
-            var ui = reset_ui; ui.hidden = hidden
-            columns.append(popup_segments(k, d, d?["stats"] as? J, ui))
-        }
-        if sources.isEmpty {
-            columns.append([("VibeQuota", "title"), ("\n", ""),
-                            ("Neither Codex nor Claude Code is signed in on this machine,", "dim"), ("\n", ""),
-                            ("and no API key was found.", "dim"), ("\n\n", ""),
-                            ("Sign in to the Codex CLI / app, or to Claude Code (or set an API key),", ""),
-                            ("\n", ""), ("then click here to refresh.", "")])
-        }
-        if let extra = data["codex_extra"], let accts = extra["accounts"] as? [J], !accts.isEmpty {
-            columns.append(codex_extra_segments(accts, extra.s("updated")))
-        }
-        let content = NSView()  // transparent: the popover's own glass material shows through
-        var x: CGFloat = 0, maxH: CGFloat = 0
-        var views: [NSView] = []
-        for (i, segs) in columns.enumerated() {
-            if i > 0 {
-                let b = NSBox(); b.boxType = .separator
-                b.frame = NSRect(x: x, y: 14, width: 1, height: 0)
-                views.append(b); x += 1
-            }
-            let col = DetailsColumn(segs, attrs: { [unowned self] in self.tag_attrs($0) })
-            col.frame.origin.x = x
-            col.onTag = { [weak self] tag in
-                if tag.hasPrefix("switch:") { self?.switch_account(String(tag.dropFirst(7))) } else { self?.reset_click(tag) }
-            }
-            views.append(col)
-            x += col.frame.width
-            maxH = max(maxH, col.frame.height)
-        }
-        for v in views {
-            if v is NSBox { v.frame.size.height = maxH - 28 } else { v.frame.size.height = maxH }
-            content.addSubview(v)
-        }
-        content.frame = NSRect(x: 0, y: 0, width: x, height: maxH)
-        return content
-    }
-
     func show_tip() {
         guard let button = item.button else { return }
-        let content = tip_view()
+        let content = core.details_view()
         let p = tip ?? {
             // we close it ourselves (watch_clicks): an accessory app's transient popover misses clicks in other apps
             let p = NSPopover(); p.behavior = .applicationDefined; p.animates = false
@@ -598,6 +380,7 @@ final class App: NSObject {
         if !p.isShown {
             p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             watch_clicks()
+            core.details_open = true  // read the logs now; closed details only need the %
         }
         tip = p
     }
@@ -623,39 +406,11 @@ final class App: NSObject {
         }) { monitors.append(l) }
     }
 
-    /// [Use] asks inside the details, [Yes] spends the reset in the background, [No] cancels.
-    func reset_click(_ tag: String) {
-        let parts = tag.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
-        let kind = parts[0], key = parts.count > 1 ? parts[1] : "", rid = parts.count > 2 ? parts[2] : ""
-        if kind == "use" {
-            reset_ui.confirm = (key, rid)
-            reset_ui.msg[key] = nil
-        } else if kind == "no" {
-            reset_ui.confirm = nil
-        } else if kind == "yes" && reset_ui.busy == nil {
-            reset_ui.confirm = nil; reset_ui.busy = key
-            DispatchQueue.global().async {
-                var result: (String, String)
-                do { try use_limit_reset(key, rid); result = ("Reset used. Limits are being refreshed.", "cost") }
-                catch { result = ("Reset not used: \(error)", "err") }
-                on_main {
-                    self.reset_ui.busy = nil
-                    self.reset_ui.msg[key] = result
-                    if result.1 == "cost" {
-                        throttle.lock.lock(); throttle.NEXT_FETCH["claude"] = nil; throttle.lock.unlock()  // must not hide the new numbers
-                        self.click_refresh()
-                    }
-                    self.rerender_tip()
-                }
-            }
-        }
-        rerender_tip()
-    }
-
     /// Redraw open details in place.
     func rerender_tip() { if let t = tip, t.isShown { show_tip() } }
 
     func hide_tip() {
+        core.details_open = false
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
         tip?.close()
@@ -663,29 +418,6 @@ final class App: NSObject {
     }
 
     /// Make ~/.codex/<name> the active Codex sign-in (the current one is kept as auth_<user>.json).
-    func switch_account(_ name: String) {
-        let acct = ((data["codex_extra"]?["accounts"] as? [J]) ?? []).first { $0.s("file") == name } ?? [:]
-        hide_tip()
-        let email = acct.s("email") ?? name
-        let expired = acct.truthy("expired")
-            ? "\n\nThis account's token has expired: Codex may ask you to sign in again after switching." : ""
-        let a = NSAlert()
-        a.messageText = "Switch Codex to \(email)?"
-        a.informativeText = "Close Codex (CLI / app / VS Code) first: a running Codex can write its old token back to auth.json. Reopen it after switching." + expired
-        a.addButton(withTitle: "Switch"); a.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        guard a.runModal() == .alertFirstButtonReturn else { return }
-        do {
-            let saved = try switch_codex_account(name)
-            notify("Codex now uses \(email). Previous account saved as \(saved).")
-        } catch {
-            let e = NSAlert(); e.messageText = "Switch failed, nothing changed"; e.informativeText = errname(error); e.runModal()
-            return
-        }
-        data["codex"] = nil
-        click_refresh()
-    }
-
     // ---- helpers ----
     func action(_ title: String, _ sel: Selector, key: String = "") -> NSMenuItem {
         let i = NSMenuItem(title: title, action: sel, keyEquivalent: key)
@@ -717,11 +449,11 @@ final class App: NSObject {
         dlg.title = "VibeQuota Settings"
         dlg.isReleasedWhenClosed = false
         settings_dlg = dlg
-        let showp = popup(["Used %", "Remaining %"], cfg.b("remaining") == true ? "Remaining %" : "Used %")
-        let every = (cfg["refresh"] as? NSNumber)?.intValue ?? 60
+        let showp = popup(["Used %", "Remaining %"], self.core.cfg.b("remaining") == true ? "Remaining %" : "Used %")
+        let every = (self.core.cfg["refresh"] as? NSNumber)?.intValue ?? 60
         let ref = popup(REFRESH_CHOICES.map { $0.1 }, REFRESH_CHOICES.first { $0.0 == every }?.1 ?? "1 min")
-        let auto = check("Open at login", cfg.b("autostart") ?? true)
-        let upd = check("Update automatically", cfg.b("autoupdate") ?? true)
+        let auto = check("Open at login", self.core.cfg.b("autostart") ?? true)
+        let upd = check("Update automatically", self.core.cfg.b("autoupdate") ?? true)
         let grid = NSGridView(views: [[label("Menu bar shows:"), showp], [label("Refresh every:"), ref]])
         grid.column(at: 0).xPlacement = .trailing
         grid.rowAlignment = .firstBaseline
@@ -729,25 +461,25 @@ final class App: NSObject {
         var det: [NSView] = []
         for (key, text) in [("local", "This machine (local logs)"), ("server", "Account (server)"),
                             ("models", "Top models"), ("tools", "Top tools")] {
-            let b = check(text, !hidden.contains(key)); shown[key] = b; det.append(b)
+            let b = check(text, !self.core.hidden.contains(key)); shown[key] = b; det.append(b)
         }
         var cols: [NSView] = []
         for (table, title, labels) in [("local", "This machine rows", HOVER_ROWS), ("server", "Account (server) rows", HOVER_SERVER_ROWS)] {
             var col: [NSView] = [label(title)]
-            for l in labels { let k = "\(table):\(l)"; let b = check(l, !hidden.contains(k)); b.controlSize = .small; b.font = .systemFont(ofSize: 11); shown[k] = b; col.append(b) }
+            for l in labels { let k = "\(table):\(l)"; let b = check(l, !self.core.hidden.contains(k)); b.controlSize = .small; b.font = .systemFont(ofSize: 11); shown[k] = b; col.append(b) }
             cols.append(vstack(col, spacing: 2))
         }
         let ok = button("OK") { [weak self, weak dlg] in
             guard let self else { return }
-            let old = (self.cfg["refresh"] as? NSNumber)?.intValue ?? 60
-            self.cfg["remaining"] = showp.titleOfSelectedItem == "Remaining %"
+            let old = (self.core.cfg["refresh"] as? NSNumber)?.intValue ?? 60
+            self.core.cfg["remaining"] = showp.titleOfSelectedItem == "Remaining %"
             let new_every = REFRESH_CHOICES.first { $0.1 == ref.titleOfSelectedItem }?.0 ?? 60
-            self.cfg["refresh"] = new_every
-            if (auto.state == .on) != (self.cfg.b("autostart") ?? true) { set_autostart(auto.state == .on) }
-            self.cfg["autostart"] = auto.state == .on
-            self.cfg["autoupdate"] = upd.state == .on
-            self.hidden = shown.filter { $0.value.state == .off }.map { $0.key }.sorted()
-            self.save_settings()
+            self.core.cfg["refresh"] = new_every
+            if (auto.state == .on) != (self.core.cfg.b("autostart") ?? true) { set_autostart(auto.state == .on) }
+            self.core.cfg["autostart"] = auto.state == .on
+            self.core.cfg["autoupdate"] = upd.state == .on
+            self.core.hidden = shown.filter { $0.value.state == .off }.map { $0.key }.sorted()
+            self.core.save_settings()
             self.show_numbers()
             if new_every != old { self.refresh() }
             dlg?.close()

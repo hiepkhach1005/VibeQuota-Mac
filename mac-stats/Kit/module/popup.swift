@@ -328,6 +328,7 @@ internal class PopupView: NSView {
         self.foreground.setFrameSize(size)
         self.background.setFrameSize(size)
         self.resizeBody(size, scrollVisible: isScrollVisible)
+        self.header.setWidth(size.width)
         self.header.setFrameOrigin(NSPoint(x: 0, y: size.height - Constants.Popup.headerHeight))
         
         if let view = view {
@@ -481,11 +482,22 @@ internal class HeaderView: NSStackView {
         self.addArrangedSubview(title)
         self.addArrangedSubview(settings)
         
-        NSLayoutConstraint.activate([
-            title.widthAnchor.constraint(
-                equalToConstant: self.frame.width - activity.intrinsicContentSize.width - settings.intrinsicContentSize.width
-            )
-        ])
+        let titleWidth = title.widthAnchor.constraint(
+            equalToConstant: self.frame.width - activity.intrinsicContentSize.width - settings.intrinsicContentSize.width
+        )
+        self.titleWidth = titleWidth
+        self.sideWidth = activity.intrinsicContentSize.width + settings.intrinsicContentSize.width
+        NSLayoutConstraint.activate([titleWidth])
+    }
+    
+    private var titleWidth: NSLayoutConstraint?
+    private var sideWidth: CGFloat = 0
+    
+    // a popup wider than the default (e.g. Quota) keeps its icons at the edges and the title centred
+    fileprivate func setWidth(_ width: CGFloat) {
+        guard self.frame.width != width else { return }
+        self.setFrameSize(NSSize(width: width, height: self.frame.height))
+        self.titleWidth?.constant = width - self.sideWidth
     }
     
     required init?(coder: NSCoder) {

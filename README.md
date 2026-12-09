@@ -128,11 +128,20 @@ limits, limit resets, several Codex accounts, Settings and auto update. It uses 
 ### VibeQuota with system stats (`mac-stats/`)
 
 `mac-stats/` is a copy of [Stats](https://github.com/exelban/stats) (MIT) built as **VibeQuota.app**: CPU, RAM, disk,
-sensors, network… plus the VibeQuota widget in one app. It compiles the same `mac/Sources` files (not a copy), so the
-quota logic stays in one place. Extra: the Disk module can show the temperature of external HDDs / SSDs
-(Text widget value `$temperature.drives`, one `12TB / 40°C` block per drive; turn on *Show removable disks* and
-*ATA SMART*). Build: open `mac-stats/Stats.xcodeproj`, scheme **Stats**. This build has no self-update (neither
-VibeQuota's nor Stats'); quit the standalone VibeQuota while it runs.
+sensors, network… and VibeQuota as one more Stats module, **Quota**:
+
+- Widget: two rows like Stats' own two-row widgets, Claude on top, Codex below: `[icon] 5H nn%  W nn%`.
+- Click it: the VibeQuota details open in a Stats popup (same content as the standalone popover, compact lines),
+  with a Refresh button. Limit resets ([Use]) and Codex account switching work there too.
+- Settings → Quota: Used % / Remaining %, refresh interval, and which details blocks / rows to show. Same
+  `settings.json` as the standalone app.
+
+It compiles the same `mac/Sources` files (not a copy): `quota_core.swift` holds the data and actions, the module
+(`mac-stats/Stats/Quota`) only connects them to Stats. Extra: the Disk module can show the temperature of external
+HDDs / SSDs (Text widget value `$temperature.drives`, one `12TB / 40°C` block per drive; turn on *Show removable
+disks* and *ATA SMART*). Build: open `mac-stats/Stats.xcodeproj`, scheme **Stats**, configuration **Release**
+(Debug is several times slower). This build has no self-update (neither VibeQuota's nor Stats'); quit the
+standalone VibeQuota while it runs.
 
 ## Install (Windows)
 

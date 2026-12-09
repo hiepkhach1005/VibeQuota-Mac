@@ -51,15 +51,16 @@ change to `fetch_claude` in Python means a change to `fetch_claude` in Swift.
 | | Windows | macOS |
 |---|---|---|
 | Where the widget lives | child window inside the taskbar + tray icon | `NSStatusItem` in the menu bar |
-| Widget layout | two rows `[icon] 5H nn% W nn%`, tool order `SOURCE_KEYS` (Codex, Claude) | one line in the style of the Stats app: `[icon]` then blocks with a small `5H` / `W` tag above the % (`WidgetView`); order `MAC_ORDER` (Claude, Codex) |
-| Stats-based build | — | `mac-stats/` compiles `mac/Sources` into a fork of Stats; `EMBEDDED_IN_STATS = true` turns off VibeQuota's start-at-login and self-update there |
+| Widget layout | two rows `[icon] 5H nn% W nn%`, tool order `SOURCE_KEYS` (Codex, Claude) | two rows, order `MAC_ORDER` (Claude, Codex); font: system 10 pt (standalone) / 11 pt like Stats' two-row widgets (Quota module) |
+| Stats-based build | — | `mac-stats/` compiles `mac/Sources` into a fork of Stats; VibeQuota is its **Quota** module (`mac-stats/Stats/Quota`): two-row widget (Claude, Codex), details in a Stats popup with compact lines, settings in Stats' Settings window. `QuotaCore` (`quota_core.swift`) holds the data / refresh / reset / switch logic for both Mac apps. `EMBEDDED_IN_STATS = true` turns off VibeQuota's start-at-login and self-update there. Local logs and extra Codex accounts are read only while the details are open (`details_open`); otherwise a refresh fetches only the % |
+| Local stats reuse | every refresh recomputes | `usage_stats.stats` returns the last result while no log file changed, for at most 5 min and within the same day; price lookups memoised per model (same numbers, far less CPU each minute) |
 | Data folder | `%APPDATA%\VibeQuota` | `~/Library/Application Support/VibeQuota` |
 | Start with system | HKCU `Run` key ("Start with Windows") | `SMAppService` ("Start at login") |
 | Self-update | rename running exe, swap in new exe | unzip `VibeQuota-mac.zip`, swap the `.app` bundle |
 | Close Codex on block | `taskkill /F /IM codex.exe` | `pkill -x codex` |
 | Hook shell | Git Bash | sh |
 | Details | hover popup; click = refresh | **click** opens the details in a popover; it closes on a click on the widget, anywhere else (any app, desktop) or Esc (`watch_clicks`); a click does **not** refresh (menu Refresh or the timer). **Same layout as Windows** (`popup_segments`, `codex_extra_segments`): `DetailsColumn` places each piece at the same character column, numbers right-aligned; text lines (notes, Top tools) wrap to the table width |
-| Widget colours | tags and % coloured by % used (green < 70 ≤ orange < 90 ≤ red) | tags `5H` / `W` white, 11 pt; each % coloured by what is **left** (`rem_color`: ≥ 50 green, 30–50 yellow, 10–30 orange, < 10 red); same in the details |
+| Widget colours | tags and % coloured by % used (green < 70 ≤ orange < 90 ≤ red) | tags in the label colour; each % by what is **left** (`rem_color`, macOS style: ≥ 30 label colour, 10–30 orange, < 10 red); same in the details. Quota module: colour set, font, sizes, weights, icons, labels and which limits to show are widget settings (`Kit/Widgets/Quota.swift`) |
 | Spending limits (bell, dialogs, blocking Codex / Claude) | yes | **none** on the Mac |
 | Fonts / colours | Tahoma 10 (widget), Consolas (hover), hex colours; Font / Size / Bold / Italic in Settings | macOS default font SF Pro everywhere (digits monospaced), transparent popover (liquid glass), system colours (light / dark); **no font settings** |
 | Theme | registry `SystemUsesLightTheme` | system appearance (automatic) |

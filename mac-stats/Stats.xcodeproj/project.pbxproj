@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		67F984C43912FA3B722C51C0 /* Quota.swift in Sources */ = {isa = PBXBuildFile; fileRef = 147E57A8EAFE02F1637C9EFB /* Quota.swift */; };
+		6B7E2CAA1C77DDFF497DB4C1 /* config.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3629EF15A7452E1B20AAC409 /* config.plist */; };
+		C82E15BCDA8B25639041C6CD /* settings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D04025BDB8858368308A5FDF /* settings.swift */; };
+		A9874D4F7B0D8E61DB52377D /* popup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F7054499F4AB30976466BAD /* popup.swift */; };
+		8F81E67BB723810C2E521501 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A4849ECF8514CBCA5CC516A /* main.swift */; };
+		668E0AA1A50D6C4B09D3746B /* quota_core.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1976D8A66F06E8D680692521 /* quota_core.swift */; };
 		49BEAEA171F817B00CE6689E /* vibequota.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2675B703C1C537C3BD1461DD /* vibequota.swift */; };
 		A13F0F855115C69B5783F37B /* vibequota_app.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1925E02F6A90C19D8E437A4F /* vibequota_app.swift */; };
 		4D88B06D229809DFA5625057 /* usage_stats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 444DEE35BFBACDC8FE306324 /* usage_stats.swift */; };
@@ -546,6 +552,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		147E57A8EAFE02F1637C9EFB /* Quota.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Quota.swift; path = Kit/Widgets/Quota.swift; sourceTree = SOURCE_ROOT; };
+		3629EF15A7452E1B20AAC409 /* config.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = config.plist; path = Stats/Quota/config.plist; sourceTree = SOURCE_ROOT; };
+		D04025BDB8858368308A5FDF /* settings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = settings.swift; path = Stats/Quota/settings.swift; sourceTree = SOURCE_ROOT; };
+		3F7054499F4AB30976466BAD /* popup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = popup.swift; path = Stats/Quota/popup.swift; sourceTree = SOURCE_ROOT; };
+		6A4849ECF8514CBCA5CC516A /* Quota.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Quota.swift; path = Stats/Quota/Quota.swift; sourceTree = SOURCE_ROOT; };
+		1976D8A66F06E8D680692521 /* quota_core.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = quota_core.swift; path = ../mac/Sources/quota_core.swift; sourceTree = SOURCE_ROOT; };
 		2675B703C1C537C3BD1461DD /* vibequota.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = vibequota.swift; path = ../mac/Sources/vibequota.swift; sourceTree = SOURCE_ROOT; };
 		1925E02F6A90C19D8E437A4F /* vibequota_app.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = vibequota_app.swift; path = ../mac/Sources/vibequota_app.swift; sourceTree = SOURCE_ROOT; };
 		444DEE35BFBACDC8FE306324 /* usage_stats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = usage_stats.swift; path = ../mac/Sources/usage_stats.swift; sourceTree = SOURCE_ROOT; };
@@ -968,6 +980,11 @@
 		9225A6790132E496EDB81637 /* VibeQuota */ = {
 			isa = PBXGroup;
 			children = (
+				3629EF15A7452E1B20AAC409 /* config.plist */,
+				D04025BDB8858368308A5FDF /* settings.swift */,
+				3F7054499F4AB30976466BAD /* popup.swift */,
+				6A4849ECF8514CBCA5CC516A /* main.swift */,
+				1976D8A66F06E8D680692521 /* quota_core.swift */,
 				2675B703C1C537C3BD1461DD /* vibequota.swift */,
 				1925E02F6A90C19D8E437A4F /* vibequota_app.swift */,
 				444DEE35BFBACDC8FE306324 /* usage_stats.swift */,
@@ -1156,6 +1173,7 @@
 		9A28473E2666AA1500EC1F6D /* Widgets */ = {
 			isa = PBXGroup;
 			children = (
+				147E57A8EAFE02F1637C9EFB /* Quota.swift */,
 				9A2847592666AA2700EC1F6D /* Mini.swift */,
 				9A2847582666AA2700EC1F6D /* Label.swift */,
 				9A28475D2666AA2700EC1F6D /* BarChart.swift */,
@@ -2078,6 +2096,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9A6CFC0122A1C9F5001E782D /* Assets.xcassets in Resources */,
+				6B7E2CAA1C77DDFF497DB4C1 /* config.plist in Resources */,
 				BB56D6CDD3EAE475A2F7FCE9 /* icon_claude.png in Resources */,
 				96B1FC7913FBE86BE29EF21E /* icon_codex_dark.png in Resources */,
 				AEDB1B24A2951FBB5623455C /* icon_codex_light.png in Resources */,
@@ -2299,6 +2318,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				9AABEB7A243FD26200668CB0 /* AppDelegate.swift in Sources */,
+				C82E15BCDA8B25639041C6CD /* settings.swift in Sources */,
+				A9874D4F7B0D8E61DB52377D /* popup.swift in Sources */,
+				8F81E67BB723810C2E521501 /* main.swift in Sources */,
+				668E0AA1A50D6C4B09D3746B /* quota_core.swift in Sources */,
 				49BEAEA171F817B00CE6689E /* vibequota.swift in Sources */,
 				A13F0F855115C69B5783F37B /* vibequota_app.swift in Sources */,
 				4D88B06D229809DFA5625057 /* usage_stats.swift in Sources */,
@@ -2334,6 +2357,7 @@
 				9A28477D2666AA5000EC1F6D /* widget.swift in Sources */,
 				9A2848212666AB3600EC1F6D /* helpers.swift in Sources */,
 				5CAA50722C8E417700B13E13 /* Text.swift in Sources */,
+				67F984C43912FA3B722C51C0 /* Quota.swift in Sources */,
 				9A28477A2666AA5000EC1F6D /* window.swift in Sources */,
 				9A28475F2666AA2700EC1F6D /* LineChart.swift in Sources */,
 				9A302614286A2A3B00B41D57 /* Repeater.swift in Sources */,

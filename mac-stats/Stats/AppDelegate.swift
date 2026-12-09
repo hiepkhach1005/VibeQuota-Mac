@@ -24,6 +24,7 @@ import Remote
 
 let updater = Updater(github: "exelban/stats", url: "https://api.mac-stats.com/release/latest")
 var modules: [Module] = [
+    Quota(), // VibeQuota: Claude / Codex limits (Stats/Quota, data from ../mac/Sources)
     CPU(),
     GPU(),
     RAM(),
@@ -35,9 +36,6 @@ var modules: [Module] = [
     Clock(),
     Remote()
 ]
-
-// VibeQuota: the Claude / Codex quota widget (sources in ../mac/Sources), kept alive for the app's lifetime
-var vibeQuota: App? = nil
 
 @main
 class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
@@ -64,6 +62,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     private var launchStart: Date?
     
     static func main() {
+        EMBEDDED_IN_STATS = true  // VibeQuota code inside this app: no own login item / self-update
         let launchStart = Date()
         let app = NSApplication.shared
         let delegate = AppDelegate()
@@ -86,9 +85,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         }
         self.defaultValues()
         self.icon()
-        
-        EMBEDDED_IN_STATS = true
-        vibeQuota = App()
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForAppPause), name: .pause, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleToggleSettings), name: .toggleSettings, object: nil)
