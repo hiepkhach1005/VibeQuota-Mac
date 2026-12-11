@@ -1,5 +1,4 @@
-// Generated from windows/usage_stats.py (PRICES, LONG_PRICES, LONG_CONTEXT_THRESHOLDS) by scripts/gen_prices.py.
-// Do not edit by hand: change the Python table, then run  python3 scripts/gen_prices.py
+// The price tables: edit them here.
 // USD per 1M tokens: (input, cached/read, cache-write, output), from Token Watch.
 let PRICES: [String: (Double, Double, Double, Double)] = [
     "gpt-5": (1.25, 0.125, 1.25, 10.0),

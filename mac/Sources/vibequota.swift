@@ -1,7 +1,7 @@
-// Port of windows/vibequota.py for macOS: same functions, same names, same order, same data (plain dicts,
-// so last_quota.json / settings.json / limit_alerts.json have the same shape on both systems).
+// VibeQuota for macOS: app logic. Began as a port of the Windows app (github.com/hiepkhach1005/VibeQuota), hence
+// the snake_case names, the plain dicts and the "Windows: …" / "Python: …" notes.
 // The UI (class App) is in vibequota_app.swift; Mac-only plumbing in platform_mac.swift.
-// Change one side -> change the other (see docs/SPEC.md).
+// Behaviour: docs/SPEC.md.
 import AppKit
 import ServiceManagement
 
@@ -53,10 +53,10 @@ var LIGHT: Bool { light_theme() }
 var FG: NSColor { .labelColor }
 var DIM: NSColor { .secondaryLabelColor }
 let APP = "VibeQuota"
-let VERSION = "1.0.10"  // keep in step with the release tag and windows/vibequota.py: the updater compares them
-let REPO = "hiepkhach1005/VibeQuota"
+let VERSION = "1.0.10"  // keep in step with the release tag: the updater compares the two
+let REPO = "hiepkhach1005/VibeQuota-Mac"
 let UPDATE_EVERY_MS = 6 * 3600 * 1000
-let MAC_ASSET = "VibeQuota-mac.zip"  // Windows: VibeQuota.exe in the same release
+let MAC_ASSET = "VibeQuota-mac.zip"  // the release asset the updater downloads
 
 func is_newer(_ tag: String, _ current: String) -> Bool {
     func parts(_ v: String) -> [Int] {

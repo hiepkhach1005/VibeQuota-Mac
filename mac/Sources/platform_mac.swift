@@ -1,5 +1,4 @@
-// Mac-only plumbing with no counterpart in windows/vibequota.py: JSON / file helpers that Python gets from
-// its standard library, date parsing, text padding (Python f-string widths) and colour parsing.
+// Plumbing: JSON / file helpers, date parsing, text padding (Python f-string widths) and colour parsing.
 import AppKit
 
 typealias J = [String: Any]

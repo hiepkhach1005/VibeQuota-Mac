@@ -1,6 +1,5 @@
-// Port of windows/usage_stats.py: local token usage stats for Claude Code and Codex logs (read-only).
-// Same functions, same order, same result keys. Prices: usage_stats_prices.swift (generated from the Python).
-// Change one side -> change the other (see docs/SPEC.md).
+// Local token usage stats for Claude Code and Codex logs (read-only).
+// Prices: usage_stats_prices.swift. Behaviour: docs/SPEC.md.
 import Foundation
 
 enum usage_stats {

@@ -1,7 +1,7 @@
-// Port of `class App` in windows/vibequota.py for macOS. Same data and refresh logic (refresh, update_ui,
+// The menu bar app. Data and refresh logic (refresh, update_ui,
 // sync_sources, check_update, switch_account …). Mac look: the details are a native menu opened by a click,
 // in the style of VibeToken (system fonts, progress bars, tables in submenus); no spending limits.
-// Change shared behaviour on both sides (docs/SPEC.md).
+// Behaviour: docs/SPEC.md.
 import AppKit
 import UserNotifications
 
