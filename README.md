@@ -1,7 +1,7 @@
 # VibeQuota for macOS
 
-A small widget in the **macOS menu bar** that shows how much of your **Codex** and **Claude Code** subscription limits
-you have used. On Windows? See [VibeQuota](https://github.com/hiepkhach1005/VibeQuota).
+A **macOS menu bar** app that shows how much of your **Codex** and **Claude Code** subscription limits you have used,
+next to system monitors for CPU, GPU, RAM, disk, sensors, network, battery, Bluetooth and clock. On Windows? See [VibeQuota](https://github.com/hiepkhach1005/VibeQuota).
 
 ```
 [Claude icon] 5H 94%   W 43%
@@ -9,8 +9,8 @@ you have used. On Windows? See [VibeQuota](https://github.com/hiepkhach1005/Vibe
 ```
 
 - **5H**: the 5-hour window. **W**: the weekly limit. Shown as % used or % remaining.
-  A number turns orange when less than 30% is left and red below 10%.
-- **Click**: the details for both tools. Click again, elsewhere, or press Esc to close.
+  By default a number turns orange when less than 30% is left and red below 10%.
+- **Click**: the details for both tools, with a **Refresh** button.
   - account, plan, every limit with its reset time;
   - limit resets with their expiry, each with a **[Use]** button;
   - **This machine (local logs)**: messages, lines of code, sessions, requests, tool calls, tokens and estimated cost
@@ -18,42 +18,31 @@ you have used. On Windows? See [VibeQuota](https://github.com/hiepkhach1005/Vibe
   - **Account (server)** (Codex only): the whole account on every machine, as in the Codex app's *Settings →
     Analytics*. The server updates it with a delay;
   - top models and top tools of the last 7 days.
-- **Right-click** (or Control-click): Refresh, Settings…, Check for Updates, Quit.
+- **Settings**: what the widget and the details show, the refresh interval, colours and fonts are in the app's Settings
+  window, under **Quota**.
 - A row is only shown when that tool is signed in or has an API key. With an API key there are no 5H / W limits: the
   row reads **API key** and the details show only the stats from local logs.
 
-## Two versions
+## System monitors
 
-| | Standalone (`mac/`) | With system stats (`mac-stats/`) |
-|---|---|---|
-| What it is | Only the VibeQuota widget | A copy of [Stats](https://github.com/exelban/stats) (MIT): CPU, RAM, disk, sensors, network…, with VibeQuota as the **Quota** module |
-| Get it | Build it (below) | Build it (below) |
-| Self-update | Yes | No |
-
-Both are named `VibeQuota.app` and use the same `settings.json`. Run one at a time.
-
-In the Stats version, the Disk module can also show the temperature of external HDDs / SSDs (Text widget value
+The app is based on [Stats](https://github.com/exelban/stats) (MIT); VibeQuota is its **Quota** module. Each module can be
+turned on or off in Settings. The Disk module can also show the temperature of external HDDs / SSDs (Text widget value
 `$temperature.drives`; turn on *Show removable disks* and *ATA SMART*).
+
+On first start the app copies the settings of an older build that used the bundle id of Stats.
 
 ## Build from source
 
-Requires macOS 13+ and Xcode.
+Requires macOS 13+ and Xcode. Open `VibeQuota.xcodeproj`, scheme **VibeQuota**, configuration **Release** (Debug is several
+times slower). Without a signing certificate, build it ad-hoc signed from the command line:
 
 ```bash
-mac/build.sh             # standalone: build, install to ~/Applications, open
-mac/build.sh --release   # standalone: universal app -> mac/build/VibeQuota-mac.zip
-```
-
-For the Stats version, open `mac-stats/Stats.xcodeproj`, scheme **Stats**, configuration **Release** (Debug is several
-times slower). Keep `mac/` and `mac-stats/` side by side: the Stats project uses the files in `mac/`.
-Without a signing certificate, build it ad-hoc signed from the command line:
-
-```bash
-xcodebuild -project mac-stats/Stats.xcodeproj -scheme Stats -configuration Release \
+xcodebuild -project VibeQuota.xcodeproj -scheme VibeQuota -configuration Release \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build
 ```
 
-The app is not notarized. If macOS refuses to open a downloaded copy, allow it in *System Settings → Privacy & Security*.
+The app does not update itself and is not notarized. If macOS refuses to open a downloaded copy, allow it in
+*System Settings → Privacy & Security*.
 
 ## Limit resets
 
@@ -81,17 +70,10 @@ These endpoints are **undocumented** and can change without notice. Cost is an e
 
 VibeQuota reads the sign-in that Codex (`~/.codex/auth.json`) and Claude Code (the Keychain, or
 `~/.claude/.credentials.json`) already store. It never refreshes those tokens: if one expires, use the CLI once. It
-writes Codex's sign-in files only when you switch accounts. Usage data is requested only from those two providers;
-the update check contacts GitHub.
+writes Codex's sign-in files only when you switch accounts. Usage data is requested only from those two providers.
 
 Settings and the last numbers are kept in `~/Library/Application Support/VibeQuota`.
 
-## Releasing a new version
-
-1. Raise `VERSION` in `mac/Sources/vibequota.swift`.
-2. Run `mac/build.sh --release`, then commit and push.
-3. Create a GitHub release with the matching tag (`vX.Y.Z`) and attach `mac/build/VibeQuota-mac.zip`.
-
 ## License
 
-[MIT](LICENSE). `mac-stats/` is based on Stats, also MIT: see [mac-stats/LICENSE](mac-stats/LICENSE).
+[MIT](LICENSE). Based on [Stats](https://github.com/exelban/stats) by Serhiy Mytrovtsiy, also MIT.

@@ -5,26 +5,25 @@ project ([VibeQuota](https://github.com/hiepkhach1005/VibeQuota)); the two are d
 
 ## Layout
 
-- `mac/`: the standalone app. Logic in `mac/Sources/vibequota.swift`, UI in `vibequota_app.swift`, local log stats in
-  `usage_stats.swift`, OS plumbing in `platform_mac.swift`.
-- `mac/Sources/quota_core.swift` (`QuotaCore`): data, refresh, cache, details view, resets, account switch. Used by
-  the standalone `App` and by the Stats module.
-- `mac-stats/`: a fork of Stats (MIT) with VibeQuota as its **Quota** module: `mac-stats/Stats/Quota` (Quota.swift,
-  popup.swift, settings.swift, config.plist) and the widget `mac-stats/Kit/Widgets/Quota.swift` (`widget_t.quota`).
+A fork of [Stats](https://github.com/exelban/stats) (MIT) with VibeQuota as its **Quota** module. Bundle id `com.vibequota.app`.
+
+- `App/`: the app target. `App/Quota` is the Quota module: module glue in `Quota.swift`, `popup.swift`, `settings.swift`;
+  `quota_core.swift` (`QuotaCore`: data, refresh, cache, details view, resets, account switch); logic in
+  `vibequota.swift`; local log stats in `usage_stats.swift`; OS plumbing in `platform_mac.swift`.
+- `Kit/`: shared UI and plumbing. The Quota widget is `Kit/Widgets/Quota.swift` (`widget_t.quota`).
+- `Modules/`: CPU, GPU, RAM, Disk, Sensors, Net, Battery, Bluetooth, Clock, Remote. `SMC/`: sensors tool and fan helper.
+- `Widgets/`: the WidgetKit extension. `LaunchAtLogin/`: login helper for macOS 12. `Tests/`.
 
 ## Rules
 
-- `mac-stats` compiles `mac/Sources/*.swift` (all but `main.swift`) and `mac/Resources/*.png` by reference
-  (`../mac/…` in `Stats.xcodeproj`). Do not copy those files into it, and keep both folders side by side. A new Swift
-  file in `mac/Sources` must also be added to the Stats target there.
-- A change in `mac/Sources` affects both apps: build both.
-- Prices: edit `mac/Sources/usage_stats_prices.swift`.
-- `VERSION` in `mac/Sources/vibequota.swift` must equal the release tag.
+- A new Swift file must also be added to its target in `VibeQuota.xcodeproj`.
+- Prices: edit `App/Quota/usage_stats_prices.swift`.
+- Keep both copyright lines in `LICENSE` and the Stats authors' file headers (MIT requires the notice).
 - Keep work off the main thread: fetches and the sign-in check (Keychain) run on a background queue.
 - If you change behaviour, update `docs/SPEC.md` and `README.md` too. Keep `AGENTS.md` identical to this file.
 
 ## Build / check
 
-- Standalone: `mac/build.sh` (builds, installs to ~/Applications, opens). Release: `mac/build.sh --release`.
-- Stats build: `xcodebuild -project mac-stats/Stats.xcodeproj -scheme Stats -configuration Release`.
+- `xcodebuild -project VibeQuota.xcodeproj -scheme VibeQuota -configuration Release build`.
   Without the team's certificate, add `CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=` (ad-hoc signing).
+- SMC tests: `python3 Kit/scripts/run-smc-tests.py`.
